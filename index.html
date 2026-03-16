@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Holistic Learner Assessment</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0F0E0C;color:#EDE8DF;font-family:'DM Sans',sans-serif;min-height:100vh}
+  textarea,input,select{background:#1A1814;border:1px solid #2E2B25;color:#EDE8DF;font-family:'DM Sans',sans-serif;font-size:14px;border-radius:6px;outline:none;transition:border .2s}
+  textarea:focus,input:focus,select:focus{border-color:#C9A84C}
+  button{cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .fade-up{animation:fadeUp .4s ease both}
+  @media print{.no-print{display:none!important}body{background:white;color:black}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+const C = {
+  bg:"#0F0E0C",surface:"#1A1814",border:"#2E2B25",
+  gold:"#C9A84C",goldLight:"#E8C96A",cream:"#F5F0E8",
+  muted:"#8A8070",red:"#C45C3A",green:"#5A8A5C",teal:"#4A8A8A",text:"#EDE8DF"
+};
+
+const AGE_BANDS = [
+  {id:"5-7",label:"Ages 5-7",sub:"K-2nd Grade"},
+  {id:"8-10",label:"Ages 8-10",sub:"3rd-5th Grade"},
+  {id:"11-13",label:"Ages 11-13",sub:"6th-8th Grade"},
+  {id:"14-17",label:"Ages 14-17",sub:"9th-12th Grade"},
+];
+
+const COMPLIANCE_TESTS = [
+  "CAT (California Achievement Test)","Stanford 10","Iowa Assessments",
+  "Woodcock-Johnson IV","PASS Test","TerraNova","Generic / Other",
+];
+
+const QUESTIONNAIRE = {
+  "5-7":[
+    {id:"q1",prompt:"What do you like doing the most?",options:["Reading books","Drawing or art","Playing outside","Building things"]},
+    {id:"q2",prompt:"When something is hard, I...",options:["Ask for help","Try again myself","Take a break","Give up"]},
+    {id:"q3",prompt:"I learn best when...",options:["Someone shows me","I try it myself","I hear someone explain","I move around"]},
+    {id:"q4",prompt:"How does school feel to you?",options:["Fun!","It's okay","Pretty hard","I don't like it"]},
+    {id:"q5",prompt:"Reading feels...",options:["Easy and fun","Okay","A little hard","Really hard"]},
+    {id:"q6",prompt:"Math feels...",options:["Easy and fun","Okay","A little hard","Really hard"]},
+    {id:"q7",prompt:"When I finish my work, I feel...",options:["Proud!","Relieved","Not sure how I did","Worried"]},
+    {id:"q8",prompt:"My favorite way to show what I know is...",options:["Drawing a picture","Talking out loud","Writing it down","Acting it out"]},
+  ],
+  "8-10":[
+    {id:"q1",prompt:"What do you enjoy most outside of school?",options:["Sports or physical activity","Creative arts or music","Games or technology","Spending time with family"]},
+    {id:"q2",prompt:"When I get a hard assignment, I...",options:["Figure it out myself","Ask for help","Feel like I can't do it","Depends on the subject"]},
+    {id:"q3",prompt:"I remember things best when I...",options:["Read and take notes","Hear it explained","Practice hands-on","Watch someone else first"]},
+    {id:"q4",prompt:"Reading class makes me feel...",options:["Confident","Okay","Nervous","Bored"]},
+    {id:"q5",prompt:"Math class makes me feel...",options:["Confident","Okay","Nervous","Bored"]},
+    {id:"q6",prompt:"When I finish a test, I usually feel...",options:["Confident I did well","Curious how I did","Relieved it's done","Worried about my grade"]},
+    {id:"q7",prompt:"My family talks about school...",options:["A lot - it's very important","Sometimes","Not very often","Rarely"]},
+    {id:"q8",prompt:"When I don't understand something, I...",options:["Ask right away","Look it up myself","Wait and hope it makes sense","Just move on"]},
+    {id:"q9",prompt:"How do you feel about learning new things?",options:["Excited - I love it","It's okay","A little nervous","I prefer what I already know"]},
+  ],
+  "11-13":[
+    {id:"q1",prompt:"What activity outside of school are you most engaged in?",options:["Sports or fitness","Creative arts, music, or writing","Technology, gaming, or building","Community, family, or faith activities"]},
+    {id:"q2",prompt:"When I face a subject I struggle with, I...",options:["Push through it","Avoid it when possible","Look for a different way to understand it","Ask someone I trust"]},
+    {id:"q3",prompt:"I absorb new information best when...",options:["I connect it to something I already know","I can discuss it with someone","I work through examples step by step","I have quiet time to think"]},
+    {id:"q4",prompt:"My home environment for studying is...",options:["Quiet and focused","Okay but sometimes distracting","Often noisy or busy","Hard to focus in"]},
+    {id:"q5",prompt:"When I get a grade I did not expect, I...",options:["Analyze what went wrong","Feel discouraged for a while","Shrug it off","Feel like giving up"]},
+    {id:"q6",prompt:"My cultural background and family history make me feel...",options:["Proud and motivated","Curious to learn more","Disconnected from what we study","It depends on the day"]},
+    {id:"q7",prompt:"I feel most confident when...",options:["Working on creative projects","Solving problems step by step","Discussing ideas with others","Working independently at my own pace"]},
+    {id:"q8",prompt:"When I think about my future, I feel...",options:["Excited and motivated","Hopeful but unsure","Uncertain and a little anxious","Like others decide that for me"]},
+    {id:"q9",prompt:"Rate your reading confidence:",options:["Very confident","Pretty good","Needs work","Struggles a lot"]},
+    {id:"q10",prompt:"Rate your math confidence:",options:["Very confident","Pretty good","Needs work","Struggles a lot"]},
+  ],
+  "14-17":[
+    {id:"q1",prompt:"Outside of school, where do you invest most of your energy?",options:["Athletics or physical pursuits","Creative, artistic, or musical work","Technology, entrepreneurship, or building","Community, relationships, or faith"]},
+    {id:"q2",prompt:"When I encounter material I do not understand, I...",options:["Research it independently","Ask someone I respect","Accept the confusion and move forward","Disengage from the subject"]},
+    {id:"q3",prompt:"My best thinking happens when...",options:["I am alone and it is quiet","I am collaborating with others","I am moving or doing something physical","I have music or background noise"]},
+    {id:"q4",prompt:"How does your cultural identity connect to your education?",options:["It motivates me - I am doing this for my people","I rarely see my culture reflected in what I study","It is complicated - both true at once","I have not thought much about it"]},
+    {id:"q5",prompt:"When I receive critical feedback, I...",options:["Use it to improve right away","Sit with it before acting","Feel defensive at first then process it","Dismiss it if I disagree"]},
+    {id:"q6",prompt:"My future goals feel...",options:["Very clear - I know exactly what I want","Taking shape - I have strong ideas","Still forming - I am figuring it out","Mostly defined by what others expect"]},
+    {id:"q7",prompt:"The subject where I feel most underestimated is...",options:["Reading or English","Math or Science","History or Social Studies","All of them equally"]},
+    {id:"q8",prompt:"When I succeed at something difficult, I...",options:["Feel deeply proud and motivated to do more","Feel relieved more than proud","Move on quickly without celebrating","Doubt whether it will happen again"]},
+    {id:"q9",prompt:"Rate your reading and writing confidence:",options:["Very confident","Pretty good","Needs work","Struggles significantly"]},
+    {id:"q10",prompt:"Rate your math and critical thinking confidence:",options:["Very confident","Pretty good","Needs work","Struggles significantly"]},
+  ],
+};
+
+function Card({children,style}){
+  return <div style={{background:C.surface,border:"1px solid "+C.border,borderRadius:12,padding:24,...style}}>{children}</div>;
+}
+
+function Btn({children,onClick,disabled,style,variant}){
+  var primary=variant!=="secondary";
+  return <button onClick={onClick} disabled={disabled} style={{
+    padding:"11px 26px",borderRadius:8,fontWeight:500,fontSize:14,
+    background:primary?"linear-gradient(135deg,"+C.gold+","+C.goldLight+")":"transparent",
+    color:primary?"#1A1814":C.muted,
+    border:primary?"none":"1px solid "+C.border,
+    opacity:disabled?0.4:1,...style
+  }}>{children}</button>;
+}
+
+function StepLabel({step,total,title}){
+  return <div style={{marginBottom:24}}>
+    <div style={{fontSize:11,letterSpacing:2,color:C.gold,textTransform:"uppercase",marginBottom:6}}>Step {step} of {total}</div>
+    <h2 style={{fontFamily:"'Playfair Display',serif",fontSize:24,color:C.cream}}>{title}</h2>
+    <div style={{width:36,height:2,background:C.gold,marginTop:10}}/>
+  </div>;
+}
+
+function Landing({onStart}){
+  return <div className="fade-up" style={{textAlign:"center",maxWidth:520,margin:"0 auto",padding:"60px 24px"}}>
+    <div style={{fontSize:12,letterSpacing:3,color:C.gold,textTransform:"uppercase",marginBottom:14}}>Holistic Learner Assessment</div>
+    <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:38,lineHeight:1.2,color:C.cream,marginBottom:16}}>See the Whole Child.<br/>Not Just the Score.</h1>
+    <p style={{color:C.muted,lineHeight:1.7,marginBottom:36,fontSize:15}}>A culturally-informed AI tool that reads test results through a holistic lens - revealing who a child truly is as a learner.</p>
+    <Btn onClick={onStart} style={{fontSize:15,padding:"13px 38px"}}>Begin Assessment</Btn>
+    <p style={{color:C.muted,fontSize:12,marginTop:18}}>For homeschool educators, tutors, and learning advocates</p>
+  </div>;
+}
+
+function LaneSelect({onSelect}){
+  var lanes=[
+    {id:"compliance",label:"Compliance Test",sub:"CAT, Stanford 10, Iowa, WJ, PASS, TerraNova",icon:"📋"},
+    {id:"diagnostic",label:"Diagnostic Deep Dive",sub:"Let's Go Learn, ADAM, DORA",icon:"🔬"},
+  ];
+  return <div className="fade-up" style={{maxWidth:560,margin:"0 auto",padding:"40px 24px"}}>
+    <StepLabel step={1} total={5} title="What type of assessment?"/>
+    <div style={{display:"grid",gap:14}}>
+      {lanes.map(function(l){return(
+        <button key={l.id} onClick={function(){onSelect(l.id);}} style={{
+          background:C.surface,border:"1px solid "+C.border,borderRadius:12,
+          padding:"18px 22px",textAlign:"left",color:C.text,display:"flex",alignItems:"center",gap:18
+        }}>
+          <span style={{fontSize:30}}>{l.icon}</span>
+          <div>
+            <div style={{fontWeight:600,fontSize:15,color:C.cream,marginBottom:3}}>{l.label}</div>
+            <div style={{fontSize:13,color:C.muted}}>{l.sub}</div>
+          </div>
+        </button>
+      );})}
+    </div>
+  </div>;
+}
+
+function ChildProfile({onNext}){
+  var [name,setName]=useState("");
+  var [age,setAge]=useState("");
+  var [ageBand,setAgeBand]=useState("");
+  var [background,setBackground]=useState("");
+  var [notes,setNotes]=useState("");
+  var inp={width:"100%",padding:"10px 13px",marginTop:5};
+  return <div className="fade-up" style={{maxWidth:580,margin:"0 auto",padding:"40px 24px"}}>
+    <StepLabel step={2} total={5} title="Child Profile"/>
+    <Card>
+      <div style={{display:"grid",gap:18}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <div>
+            <label style={{fontSize:13,color:C.muted}}>First Name *</label>
+            <input style={inp} value={name} onChange={function(e){setName(e.target.value);}} placeholder="First name"/>
+          </div>
+          <div>
+            <label style={{fontSize:13,color:C.muted}}>Age</label>
+            <input type="number" style={inp} value={age} onChange={function(e){setAge(e.target.value);}} placeholder="e.g. 12"/>
+          </div>
+        </div>
+        <div>
+          <label style={{fontSize:13,color:C.muted}}>Age / Grade Band *</label>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9,marginTop:8}}>
+            {AGE_BANDS.map(function(b){
+              var sel=ageBand===b.id;
+              return <button key={b.id} onClick={function(){setAgeBand(b.id);}} style={{
+                padding:"10px 13px",borderRadius:8,textAlign:"left",fontSize:13,
+                border:"1px solid "+(sel?C.gold:C.border),
+                background:sel?"#2A2518":C.bg,color:sel?C.goldLight:C.muted
+              }}>
+                <div style={{fontWeight:500}}>{b.label}</div>
+                <div style={{fontSize:11,marginTop:2}}>{b.sub}</div>
+              </button>;
+            })}
+          </div>
+        </div>
+        <div>
+          <label style={{fontSize:13,color:C.muted}}>Cultural / Family Background</label>
+          <textarea style={{...inp,height:75,resize:"vertical"}} value={background} onChange={function(e){setBackground(e.target.value);}} placeholder="e.g. Black/African American, homeschooled 3 years, grandparent-led household..."/>
+        </div>
+        <div>
+          <label style={{fontSize:13,color:C.muted}}>Additional Notes (optional)</label>
+          <textarea style={{...inp,height:65,resize:"vertical"}} value={notes} onChange={function(e){setNotes(e.target.value);}} placeholder="Known learning differences, behavioral observations..."/>
+        </div>
+      </div>
+    </Card>
+    <div style={{marginTop:20,display:"flex",justifyContent:"flex-end"}}>
+      <Btn onClick={function(){onNext({name,age,ageBand,background,notes});}} disabled={!name||!ageBand}>Continue</Btn>
+    </div>
+  </div>;
+}
+
+function Questionnaire({profile,onNext}){
+  var questions=QUESTIONNAIRE[profile.ageBand]||QUESTIONNAIRE["8-10"];
+  var [answers,setAnswers]=useState({});
+  var [timings,setTimings]=useState({});
+  var [startTime,setStartTime]=useState(Date.now());
+  var [current,setCurrent]=useState(0);
+  var q=questions[current];
+  var isLast=current===questions.length-1;
+  var answered=answers[q.id]!==undefined;
+
+  useEffect(function(){setStartTime(Date.now());},[current]);
+
+  function selectOption(opt){
+    var elapsed=Math.round((Date.now()-startTime)/1000);
+    setTimings(function(t){var n=Object.assign({},t);n[q.id]=elapsed;return n;});
+    setAnswers(function(a){var n=Object.assign({},a);n[q.id]=opt;return n;});
+  }
+
+  return <div className="fade-up" style={{maxWidth:600,margin:"0 auto",padding:"40px 24px"}}>
+    <StepLabel step={3} total={5} title={"Learner Check-In - "+profile.name}/>
+    <div style={{display:"flex",gap:5,marginBottom:20,flexWrap:"wrap"}}>
+      {questions.map(function(_,i){
+        return <div key={i} style={{width:26,height:5,borderRadius:3,background:i<current?C.gold:i===current?C.goldLight:C.border}}/>;
+      })}
+    </div>
+    <Card style={{minHeight:240}}>
+      <div style={{fontSize:12,color:C.muted,marginBottom:10}}>{current+1} of {questions.length}</div>
+      <p style={{fontFamily:"'Playfair Display',serif",fontSize:19,color:C.cream,lineHeight:1.5,marginBottom:22}}>{q.prompt}</p>
+      <div style={{display:"grid",gap:10}}>
+        {q.options.map(function(opt,i){
+          var sel=answers[q.id]===opt;
+          return <button key={i} onClick={function(){selectOption(opt);}} style={{
+            padding:"13px 16px",borderRadius:8,textAlign:"left",fontSize:14,
+            border:"1px solid "+(sel?C.gold:C.border),
+            background:sel?"#2A2518":C.bg,color:sel?C.goldLight:C.text
+          }}>{opt}</button>;
+        })}
+      </div>
+    </Card>
+    <div style={{marginTop:18,display:"flex",justifyContent:"space-between"}}>
+      <Btn variant="secondary" onClick={function(){setCurrent(function(c){return Math.max(0,c-1);});}} disabled={current===0}>Back</Btn>
+      <Btn onClick={function(){if(isLast){onNext({answers,timings});}else{setCurrent(function(c){return c+1;});}}} disabled={!answered}>{isLast?"Finish":"Next"}</Btn>
+    </div>
+  </div>;
+}
+
+function ScoreEntry({lane,onNext}){
+  var [testName,setTestName]=useState(lane==="diagnostic"?"Let's Go Learn - ADAM (Math)":"");
+  var [testDate,setTestDate]=useState("");
+  var [file,setFile]=useState(null);
+  var [fileData,setFileData]=useState(null);
+  var [fileType,setFileType]=useState(null);
+  var [fileMime,setFileMime]=useState(null);
+  var [dragging,setDragging]=useState(false);
+  var [processing,setProcessing]=useState(false);
+  var [notes,setNotes]=useState("");
+
+  function processFile(f){
+    setProcessing(true);setFile(f);
+    var isPdf=f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf");
+    var reader=new FileReader();
+    reader.onload=function(e){
+      var dataUrl=e.target.result;
+      var b64=dataUrl.split(",")[1];
+      var mm=dataUrl.match(/data:([^;]+);/);
+      var mime=mm?mm[1]:(isPdf?"application/pdf":"image/jpeg");
+      setFileData(b64);setFileType(isPdf?"pdf":"image");setFileMime(mime);setProcessing(false);
+    };
+    reader.readAsDataURL(f);
+  }
+
+  return <div className="fade-up" style={{maxWidth:600,margin:"0 auto",padding:"40px 24px"}}>
+    <StepLabel step={4} total={5} title="Upload Score Report"/>
+    <Card>
+      <div style={{display:"grid",gap:18}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <div>
+            <label style={{fontSize:13,color:C.muted}}>Assessment *</label>
+            {lane==="compliance"?(
+              <select style={{width:"100%",padding:"10px 13px",marginTop:5}} value={testName} onChange={function(e){setTestName(e.target.value);}}>
+                <option value="">Select...</option>
+                {COMPLIANCE_TESTS.map(function(t){return <option key={t} value={t}>{t}</option>;})}
+              </select>
+            ):(
+              <select style={{width:"100%",padding:"10px 13px",marginTop:5}} value={testName} onChange={function(e){setTestName(e.target.value);}}>
+                <option value="Let's Go Learn - ADAM (Math)">LGL - ADAM (Math)</option>
+                <option value="Let's Go Learn - DORA (Reading)">LGL - DORA (Reading)</option>
+                <option value="Let's Go Learn - DOMA Pre-Algebra">LGL - DOMA Pre-Algebra</option>
+                <option value="Let's Go Learn - DOMA Algebra">LGL - DOMA Algebra</option>
+                <option value="Let's Go Learn - ADAM and DORA">LGL - Both ADAM and DORA</option>
+              </select>
+            )}
+          </div>
+          <div>
+            <label style={{fontSize:13,color:C.muted}}>Test Date</label>
+            <input type="date" style={{width:"100%",padding:"10px 13px",marginTop:5}} value={testDate} onChange={function(e){setTestDate(e.target.value);}}/>
+          </div>
+        </div>
+        {!file?(
+          <div onDragOver={function(e){e.preventDefault();setDragging(true);}} onDragLeave={function(){setDragging(false);}}
+            onDrop={function(e){e.preventDefault();setDragging(false);var f=e.dataTransfer.files[0];if(f)processFile(f);}}
+            onClick={function(){document.getElementById("hla-file-input").click();}}
+            style={{border:"2px dashed "+(dragging?C.gold:C.border),borderRadius:12,padding:"40px 20px",textAlign:"center",background:dragging?"#201E19":C.bg,cursor:"pointer"}}>
+            <input id="hla-file-input" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" style={{display:"none"}} onChange={function(e){var f=e.target.files[0];if(f)processFile(f);}}/>
+            <div style={{fontSize:36,marginBottom:12}}>📄</div>
+            <p style={{fontWeight:600,color:C.cream,fontSize:14,marginBottom:6}}>Drop score report here</p>
+            <p style={{color:C.muted,fontSize:12,marginBottom:14}}>PDF, JPG, or PNG</p>
+            <span style={{background:"linear-gradient(135deg,"+C.gold+","+C.goldLight+")",color:"#1A1814",padding:"7px 18px",borderRadius:6,fontSize:13,fontWeight:600}}>Choose File</span>
+          </div>
+        ):(
+          <div style={{border:"1px solid "+C.green,borderRadius:10,padding:"16px 20px",background:"#1A2A1A",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            {processing?<span style={{color:C.muted}}>Reading file...</span>:(
+              <>
+                <div style={{display:"flex",alignItems:"center",gap:12}}>
+                  <span style={{fontSize:24}}>{fileType==="pdf"?"📄":"🖼️"}</span>
+                  <div>
+                    <div style={{fontWeight:600,color:C.cream,fontSize:13}}>{file.name}</div>
+                    <div style={{fontSize:11,color:C.green,marginTop:2}}>Ready to analyze</div>
+                  </div>
+                </div>
+                <button onClick={function(){setFile(null);setFileData(null);setFileType(null);setFileMime(null);}} style={{background:"transparent",border:"none",color:C.muted,fontSize:18}}>x</button>
+              </>
+            )}
+          </div>
+        )}
+        <div>
+          <label style={{fontSize:13,color:C.muted}}>Educator Notes (optional)</label>
+          <textarea style={{width:"100%",padding:"10px 13px",marginTop:5,height:70,resize:"vertical"}} value={notes} onChange={function(e){setNotes(e.target.value);}} placeholder="Test conditions, how the child felt, anything not visible in the report."/>
+        </div>
+      </div>
+    </Card>
+    <div style={{marginTop:20,display:"flex",justifyContent:"flex-end"}}>
+      <Btn disabled={!testName||!fileData||processing} onClick={function(){onNext({testName,fileData,fileType,fileMime,testDate,notes});}}>Generate Report</Btn>
+    </div>
+  </div>;
+}
+
+function Report({lane,profile,questionnaire,scores}){
+  var [report,setReport]=useState(null);
+  var [loading,setLoading]=useState(true);
+  var [phase,setPhase]=useState("Reading your file...");
+  var [errMsg,setErrMsg]=useState(null);
+  var [retryCount,setRetryCount]=useState(0);
+
+  useEffect(function(){
+    var cancelled=false;
+    setLoading(true);setErrMsg(null);setReport(null);
+
+    var qLines=[];
+    var keys=Object.keys(questionnaire.answers||{});
+    for(var i=0;i<keys.length;i++){qLines.push(keys[i]+": "+questionnaire.answers[keys[i]]);}
+    var qSummary=qLines.join("; ");
+
+    var tLines=[];
+    var tkeys=Object.keys(questionnaire.timings||{});
+    for(var j=0;j<tkeys.length;j++){tLines.push(tkeys[j]+"="+questionnaire.timings[tkeys[j]]+"s");}
+    var timingSummary=tLines.join(", ");
+
+    var testNote=lane==="diagnostic"
+      ?"LGL GLS system: scores reflect true mastery independent of grade level. Red Arrows = gap areas."
+      :"Nationally normed test. Percentiles vs national norm. Below average may reflect exposure gaps not capability gaps.";
+
+    var mimeType=scores.fileMime||"image/jpeg";
+    var fileBlock=scores.fileType==="pdf"
+      ?{type:"document",source:{type:"base64",media_type:"application/pdf",data:scores.fileData}}
+      :{type:"image",source:{type:"base64",media_type:mimeType,data:scores.fileData}};
+
+    setPhase("Reading your file...");
+    fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1500,
+        messages:[{role:"user",content:[fileBlock,{type:"text",text:"List all scores, subject areas, grade level scores, percentiles, and performance notes from this test report. Be concise and complete."}]}]})
+    })
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(cancelled)return;
+      if(d.error){setErrMsg("File read error: "+d.error.message);setLoading(false);return;}
+      var extracted="";
+      var blocks=d.content||[];
+      for(var i=0;i<blocks.length;i++){if(blocks[i].type==="text"){extracted=blocks[i].text;break;}}
+      if(!extracted){setErrMsg("Could not read the file. Try a clearer image or PDF.");setLoading(false);return;}
+
+      setPhase("Building holistic report...");
+      var ap="You are a holistic learner assessment specialist. Respond with ONLY a JSON object, nothing else.\n\n"
+        +"CHILD: "+profile.name+", Age: "+(profile.age||"N/A")+", Grade Band: "+profile.ageBand+"\n"
+        +"BACKGROUND: "+(profile.background||"Not specified")+"\n"
+        +"EDUCATOR NOTES: "+(scores.notes||"None")+"\n"
+        +"TEST: "+scores.testName+" | "+testNote+"\n"
+        +"QUESTIONNAIRE: "+qSummary+"\n"
+        +"TIMING: "+timingSummary+"\n"
+        +"SCORE DATA:\n"+extracted+"\n\n"
+        +"RULES: Never deficit lens. Black homeschooled child may have different exposure than norm group - context not deficit. Flag rushed answers (under 5s) and all-positive masking patterns. Flag inconsistencies between confidence and scores.\n\n"
+        +"CURRICULUM: Recommend from: MATH: Saxon Math (spiral), Math-U-See (mastery/manipulatives), RightStart Math (hands-on), Teaching Textbooks (digital/self-paced), Beast Academy (advanced), Khan Academy (free). READING: All About Reading (multisensory), Logic of English, Bob Jones Reading. WRITING: Writing With Ease (Charlotte Mason), Institute for Excellence in Writing, Brave Writer. LANGUAGE ARTS: Easy Grammar, First Language Lessons. SCIENCE: Apologia (Christian), Real Science Odyssey (secular), CK-12 (free). HISTORY: Sonlight (diverse/literature), Story of the World (classical), Mystery of History. For each gap recommend 2-3 named options matched to child learning style. Flag secular options.\n\n"
+        +'Return this JSON: {"headline":"2-3 word learner identity","narrative":"1 paragraph warm culturally affirming description","learningStyle":"one phrase","strengths":["s1","s2","s3"],"scoreOverview":"1 paragraph score interpretation in context","subjects":[{"name":"subject","score":"value","level":"strength or developing or gap","note":"one sentence"}],"flags":[{"title":"flag","detail":"observation","type":"behavioral or academic or emotional"}],"affirmations":["a1","a2","a3"],"culturalNote":"one sentence asset framing","curriculum":[{"area":"gap area","options":[{"name":"curriculum name","cost":"price or Free","style":"teaching approach","bestFor":"one sentence","secular":"yes or no"}]}],"educatorNote":"1-2 sentence direct message"}';
+
+      return fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:3500,
+          messages:[{role:"user",content:[{type:"text",text:ap}]}]})
+      }).then(function(r){return r.json();});
+    })
+    .then(function(d){
+      if(!d||cancelled)return;
+      if(d.error){setErrMsg("Analysis error: "+d.error.message);setLoading(false);return;}
+      var raw="";
+      var blocks=d.content||[];
+      for(var i=0;i<blocks.length;i++){if(blocks[i].type==="text"){raw=blocks[i].text;break;}}
+      var first=raw.indexOf("{");var last=raw.lastIndexOf("}");
+      if(first===-1||last<=first){setErrMsg("Could not parse response: "+raw.slice(0,200));setLoading(false);return;}
+      try{setReport(JSON.parse(raw.slice(first,last+1)));}
+      catch(e){setErrMsg("Parse error: "+e.message+" | "+raw.slice(first,first+200));}
+      setLoading(false);
+    })
+    .catch(function(e){if(!cancelled){setErrMsg("Error: "+e.message);setLoading(false);}});
+
+    return function(){cancelled=true;};
+  },[retryCount]);
+
+  function handlePrint(){
+    if(!report)return;
+    var w=window.open("","_blank");
+    if(!w){alert("Please allow popups to save as PDF.");return;}
+    var html="<!DOCTYPE html><html><head><title>"+profile.name+" - Holistic Learner Report</title>"
+      +"<style>body{font-family:Georgia,serif;max-width:800px;margin:0 auto;padding:32px;color:#1a1a1a;line-height:1.6}"
+      +"h1,h2{color:#1a1a1a}.section{margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid #ddd}"
+      +".label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:6px;font-family:sans-serif}"
+      +".flag{padding:10px 14px;border-left:3px solid #888;margin-bottom:8px}"
+      +".cur{padding:10px 14px;border:1px solid #ddd;border-radius:6px;margin-bottom:8px}"
+      +"table{width:100%;border-collapse:collapse;margin-top:12px}"
+      +"th{text-align:left;padding:6px;border-bottom:2px solid #ddd}"
+      +"td{padding:6px;border-bottom:1px solid #eee;font-size:13px}"
+      +"@media print{body{padding:16px}}</style></head><body>";
+    html+="<h1>"+profile.name+" - Holistic Learner Report</h1>";
+    html+="<p style='color:#888;font-size:13px'>"+scores.testName+" | "+(scores.testDate||"Date not recorded")+" | Age Band: "+profile.ageBand+"</p>";
+    if(profile.background)html+="<p style='color:#888;font-size:13px'>Background: "+profile.background+"</p>";
+    html+="<hr style='margin:16px 0'/>";
+    if(report.headline){
+      html+="<div class='section'><div class='label'>Learner Identity</div><h2>"+report.headline+"</h2>";
+      if(report.learningStyle)html+="<p><strong>Learning Style:</strong> "+report.learningStyle+"</p>";
+      html+="<p>"+(report.narrative||"")+"</p>";
+      if(report.strengths&&report.strengths.length)html+="<p><strong>Strengths:</strong> "+report.strengths.join(", ")+"</p>";
+      html+="</div>";
+    }
+    if(report.scoreOverview){
+      html+="<div class='section'><div class='label'>Score Interpretation</div><p>"+report.scoreOverview+"</p>";
+      if(report.subjects&&report.subjects.length){
+        html+="<table><tr><th>Subject</th><th>Score</th><th>Level</th><th>Note</th></tr>";
+        report.subjects.forEach(function(s){html+="<tr><td>"+s.name+"</td><td>"+s.score+"</td><td>"+s.level+"</td><td>"+s.note+"</td></tr>";});
+        html+="</table>";
+      }
+      html+="</div>";
+    }
+    if(report.flags&&report.flags.length){
+      html+="<div class='section'><div class='label'>Patterns and Nuance Flags</div>";
+      report.flags.forEach(function(f){html+="<div class='flag'><strong>"+f.title+"</strong> <em style='font-size:11px;color:#888'>"+f.type+"</em><p style='margin:4px 0;font-size:13px'>"+f.detail+"</p></div>";});
+      html+="</div>";
+    }
+    if(report.affirmations&&report.affirmations.length){
+      html+="<div class='section'><div class='label'>What "+profile.name+" Brings to Every Room</div>";
+      report.affirmations.forEach(function(a){html+="<p>* "+a+"</p>";});
+      if(report.culturalNote)html+="<p style='color:#5A8A5C;margin-top:10px'>"+report.culturalNote+"</p>";
+      html+="</div>";
+    }
+    if(report.curriculum&&report.curriculum.length){
+      html+="<div class='section'><div class='label'>Curriculum Recommendations</div>";
+      report.curriculum.forEach(function(c){
+        html+="<h3 style='font-size:15px;margin:12px 0 8px'>Gap: "+c.area+"</h3>";
+        (c.options||[]).forEach(function(opt){
+          html+="<div class='cur'><strong>"+opt.name+"</strong>";
+          if(opt.secular==="yes")html+=" <span style='color:#4A8A8A;font-size:11px;font-weight:600'>[Secular]</span>";
+          html+=" - <strong>"+opt.cost+"</strong><br/><span style='font-size:12px;color:#555'>Style: "+opt.style+"</span><br/><span style='font-size:12px'>"+opt.bestFor+"</span></div>";
+        });
+      });
+      html+="</div>";
+    }
+    if(report.educatorNote)html+="<div class='section'><div class='label'>Note to the Educator</div><p style='font-style:italic'>"+report.educatorNote+"</p></div>";
+    html+="</body></html>";
+    w.document.write(html);w.document.close();w.focus();
+    setTimeout(function(){w.print();},600);
+  }
+
+  if(loading)return(
+    <div style={{textAlign:"center",padding:"80px 24px"}}>
+      <div style={{width:36,height:36,border:"3px solid "+C.border,borderTop:"3px solid "+C.gold,borderRadius:"50%",animation:"spin 1s linear infinite",margin:"0 auto 20px"}}/>
+      <p style={{fontFamily:"'Playfair Display',serif",fontSize:19,color:C.cream,marginBottom:8}}>Analyzing {profile.name}...</p>
+      <p style={{color:C.gold,fontSize:13}}>{phase}</p>
+      <p style={{color:C.muted,fontSize:12,marginTop:8}}>This takes 30-60 seconds. Please wait.</p>
+    </div>
+  );
+
+  if(errMsg)return(
+    <div style={{maxWidth:560,margin:"0 auto",padding:"60px 24px",textAlign:"center"}}>
+      <div style={{fontSize:30,marginBottom:14}}>⚠️</div>
+      <p style={{color:C.red,marginBottom:10,fontSize:15,fontWeight:600}}>Report generation failed</p>
+      <div style={{background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:14,textAlign:"left",marginBottom:20}}>
+        <p style={{color:C.text,fontSize:12,lineHeight:1.7,wordBreak:"break-word",whiteSpace:"pre-wrap"}}>{errMsg}</p>
+      </div>
+      <Btn onClick={function(){setLoading(true);setErrMsg(null);setRetryCount(function(c){return c+1;});}}>Try Again</Btn>
+    </div>
+  );
+
+  if(!report)return null;
+
+  function lc(l){return l==="strength"?C.green:l==="gap"?C.red:C.teal;}
+  function ll(l){return l==="strength"?"Strength":l==="gap"?"Gap":"Developing";}
+  function fc(t){return t==="behavioral"?C.gold:t==="emotional"?"#A855F7":t==="cultural"?C.green:C.teal;}
+
+  return(
+    <div className="fade-up" style={{maxWidth:720,margin:"0 auto",padding:"40px 24px"}}>
+      <div style={{borderBottom:"1px solid "+C.border,paddingBottom:20,marginBottom:28,display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:12}}>
+        <div>
+          <div style={{fontSize:11,letterSpacing:2,color:C.gold,textTransform:"uppercase",marginBottom:6}}>Holistic Learner Report</div>
+          <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:30,color:C.cream}}>{profile.name}</h1>
+          <p style={{color:C.muted,fontSize:13,marginTop:3}}>{scores.testName} - {scores.testDate||"Date not recorded"}</p>
+        </div>
+        <button onClick={handlePrint} style={{background:"transparent",border:"1px solid "+C.border,color:C.muted,padding:"7px 14px",borderRadius:6,fontSize:12}}>Save as PDF</button>
+      </div>
+
+      <Card style={{marginBottom:16,borderLeft:"3px solid "+C.gold}}>
+        <div style={{fontSize:10,letterSpacing:2,color:C.gold,textTransform:"uppercase",marginBottom:5}}>Learner Identity</div>
+        <h2 style={{fontFamily:"'Playfair Display',serif",fontSize:22,color:C.cream,marginBottom:6}}>{report.headline}</h2>
+        {report.learningStyle&&<div style={{display:"inline-block",background:"#2A2518",padding:"3px 12px",borderRadius:20,fontSize:12,color:C.gold,marginBottom:14}}>{report.learningStyle}</div>}
+        <p style={{color:C.text,lineHeight:1.75,fontSize:14}}>{report.narrative}</p>
+        <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:14}}>
+          {(report.strengths||[]).map(function(s,i){return <span key={i} style={{background:"#1A2A1A",border:"1px solid "+C.green,color:C.green,padding:"3px 11px",borderRadius:20,fontSize:12}}>+ {s}</span>;})}
+        </div>
+      </Card>
+
+      <Card style={{marginBottom:16}}>
+        <div style={{fontSize:10,letterSpacing:2,color:C.teal,textTransform:"uppercase",marginBottom:10}}>Score Interpretation</div>
+        <p style={{color:C.text,lineHeight:1.7,fontSize:14,marginBottom:16}}>{report.scoreOverview}</p>
+        <div style={{display:"grid",gap:8}}>
+          {(report.subjects||[]).map(function(s,i){return(
+            <div key={i} style={{display:"flex",gap:12,alignItems:"flex-start",padding:"10px 14px",background:C.bg,borderRadius:8,border:"1px solid "+C.border,flexWrap:"wrap"}}>
+              <div style={{minWidth:90}}>
+                <div style={{fontSize:13,fontWeight:500,color:C.cream}}>{s.name}</div>
+                <div style={{fontSize:11,color:C.muted}}>{s.score}</div>
+              </div>
+              <span style={{background:lc(s.level)+"22",color:lc(s.level),padding:"2px 9px",borderRadius:10,fontSize:11}}>{ll(s.level)}</span>
+              <p style={{fontSize:13,color:C.muted,flex:1,lineHeight:1.5}}>{s.note}</p>
+            </div>
+          );})}
+        </div>
+      </Card>
+
+      {(report.flags||[]).length>0&&(
+        <Card style={{marginBottom:16}}>
+          <div style={{fontSize:10,letterSpacing:2,color:C.red,textTransform:"uppercase",marginBottom:8}}>Patterns and Nuance Flags</div>
+          <p style={{fontSize:12,color:C.muted,marginBottom:14}}>Signals the AI detected that a human reviewer might overlook.</p>
+          <div style={{display:"grid",gap:10}}>
+            {report.flags.map(function(f,i){return(
+              <div key={i} style={{padding:"12px 14px",borderRadius:8,background:C.bg,borderLeft:"3px solid "+fc(f.type)}}>
+                <div style={{fontSize:12,fontWeight:600,color:fc(f.type),marginBottom:4}}>{f.title} <span style={{fontSize:10,color:C.muted,fontWeight:400,textTransform:"uppercase",letterSpacing:1}}>{f.type}</span></div>
+                <p style={{fontSize:13,color:C.text,lineHeight:1.55}}>{f.detail}</p>
+              </div>
+            );})}
+          </div>
+        </Card>
+      )}
+
+      <Card style={{marginBottom:16,borderLeft:"3px solid "+C.green}}>
+        <div style={{fontSize:10,letterSpacing:2,color:C.green,textTransform:"uppercase",marginBottom:12}}>What {profile.name} Brings to Every Room</div>
+        <div style={{display:"grid",gap:8,marginBottom:14}}>
+          {(report.affirmations||[]).map(function(a,i){return(
+            <div key={i} style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+              <span style={{color:C.gold,marginTop:1}}>*</span>
+              <p style={{fontSize:14,color:C.text,lineHeight:1.6}}>{a}</p>
+            </div>
+          );})}
+        </div>
+        {report.culturalNote&&<div style={{background:"#1A2A1A",borderRadius:8,padding:"10px 14px"}}>
+          <p style={{fontSize:13,color:C.green,lineHeight:1.55}}>{report.culturalNote}</p>
+        </div>}
+      </Card>
+
+      <Card style={{marginBottom:16}}>
+        <div style={{fontSize:10,letterSpacing:2,color:C.gold,textTransform:"uppercase",marginBottom:14}}>Curriculum Recommendations</div>
+        <div style={{display:"grid",gap:18}}>
+          {(report.curriculum||[]).map(function(c,i){return(
+            <div key={i}>
+              <div style={{fontSize:13,fontWeight:600,color:C.cream,marginBottom:10,paddingBottom:6,borderBottom:"1px solid "+C.border}}>Gap Area: {c.area}</div>
+              <div style={{display:"grid",gap:8}}>
+                {(c.options||[]).map(function(opt,j){return(
+                  <div key={j} style={{padding:"12px 14px",background:C.bg,borderRadius:8,border:"1px solid "+C.border}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:8,marginBottom:6}}>
+                      <div style={{fontSize:14,fontWeight:600,color:C.cream}}>{opt.name}</div>
+                      <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                        {opt.secular==="yes"&&<span style={{fontSize:10,background:C.teal+"22",color:C.teal,padding:"2px 8px",borderRadius:10}}>Secular</span>}
+                        <span style={{fontSize:13,color:opt.cost==="Free"?C.green:C.gold,fontWeight:600}}>{opt.cost}</span>
+                      </div>
+                    </div>
+                    <div style={{fontSize:12,color:C.muted,marginBottom:4}}>Style: {opt.style}</div>
+                    <div style={{fontSize:12,color:C.text,lineHeight:1.5}}>{opt.bestFor}</div>
+                  </div>
+                );})}
+              </div>
+            </div>
+          );})}
+        </div>
+      </Card>
+
+      <Card style={{borderLeft:"3px solid "+C.gold,marginBottom:28}}>
+        <div style={{fontSize:10,letterSpacing:2,color:C.gold,textTransform:"uppercase",marginBottom:8}}>Note to the Educator</div>
+        <p style={{fontSize:14,color:C.text,lineHeight:1.75,fontStyle:"italic"}}>{report.educatorNote}</p>
+      </Card>
+
+      <div style={{textAlign:"center"}}>
+        <button onClick={handlePrint} style={{background:"linear-gradient(135deg,"+C.gold+","+C.goldLight+")",color:"#1A1814",border:"none",padding:"11px 30px",borderRadius:8,fontWeight:600,fontSize:14}}>Save as PDF</button>
+      </div>
+    </div>
+  );
+}
+
+function App(){
+  var [step,setStep]=useState(0);
+  var [lane,setLane]=useState(null);
+  var [profile,setProfile]=useState(null);
+  var [questionnaire,setQuestionnaire]=useState(null);
+  var [scores,setScores]=useState(null);
+
+  return <>
+    <div style={{minHeight:"100vh",background:C.bg}}>
+      {step>0&&(
+        <div style={{borderBottom:"1px solid "+C.border,padding:"14px 28px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span style={{fontFamily:"'Playfair Display',serif",fontSize:15,color:C.cream}}>Holistic Learner Assessment</span>
+          <div style={{display:"flex",gap:7}}>
+            {[1,2,3,4,5].map(function(s){return <div key={s} style={{
+              width:s<=step?26:22,height:s<=step?26:22,borderRadius:"50%",
+              display:"flex",alignItems:"center",justifyContent:"center",
+              background:s===step?C.gold:s<step?C.goldLight+"44":C.border,
+              color:s===step?"#1A1814":s<step?C.gold:C.muted,
+              fontSize:11,fontWeight:600
+            }}>{s}</div>;})}
+          </div>
+        </div>
+      )}
+      <div style={{maxWidth:780,margin:"0 auto"}}>
+        {step===0&&<Landing onStart={function(){setStep(1);}}/>}
+        {step===1&&<LaneSelect onSelect={function(l){setLane(l);setStep(2);}}/>}
+        {step===2&&<ChildProfile onNext={function(p){setProfile(p);setStep(3);}}/>}
+        {step===3&&<Questionnaire profile={profile} onNext={function(q){setQuestionnaire(q);setStep(4);}}/>}
+        {step===4&&<ScoreEntry lane={lane} onNext={function(s){setScores(s);setStep(5);}}/>}
+        {step===5&&<Report lane={lane} profile={profile} questionnaire={questionnaire} scores={scores}/>}
+      </div>
+    </div>
+  </>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
